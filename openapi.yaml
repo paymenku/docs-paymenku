@@ -503,6 +503,10 @@ tags:
     description: |
       Membayar QRIS milik merchant lain memakai saldo tersedia merchant.
 
+      Alur dua langkah: `POST /qris/query` membaca QR dan menerbitkan `id`
+      (berlaku 15 menit, sekali pakai) beserta detail merchant, nominal, fee,
+      dan total; lalu `POST /qris/pay` memakai `id` itu untuk membayar.
+
       Fee 1% dari nominal dibulatkan ke atas ke rupiah penuh: nominal di bawah
       Rp 10.000 dikenakan 1% tanpa minimum, nominal Rp 10.000 ke atas dikenakan
       minimum Rp 500.
@@ -1555,33 +1559,24 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorSukses" }
 
-  /qris/pay:
+  /qris/query:
     post:
       tags: [QRIS Pay]
-      summary: Bayar QRIS merchant lain
-      operationId: qrisPay
+      summary: Baca QRIS (wajib sebelum bayar)
+      operationId: queryQris
       description: |
-        Membaca isi QR lalu membayar QRIS milik merchant lain memakai saldo
-        tersedia merchant Anda.
+        Langkah pertama alur QRIS Pay: membaca isi QR **tanpa memotong saldo
+        dan tanpa membayar**, lalu menerbitkan `id` yang dipakai untuk membayar.
 
-        Disarankan memanggil `POST /qris/pay/query` lebih dulu untuk memastikan
-        nama merchant, lokasi, nominal, dan fee sudah sesuai sebelum membayar.
+        Hasilnya memuat nama dan lokasi merchant, tipe QR, nominal, fee, total,
+        serta `expires_at`. `id` berlaku 15 menit dan hanya bisa dipakai sekali.
 
-        Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
-
-        - nominal di bawah Rp 10.000 → 1% tanpa minimum
-        - nominal Rp 10.000 ke atas → 1% dengan minimum Rp 500
-
-        Batas **Rp 1.000 – Rp 1.000.000** per transaksi, tanpa batas harian.
-        Saldo sebesar nominal + fee dicek dan dipotong lebih dulu di dalam satu
-        transaksi database; saldo tidak pernah negatif dan dikembalikan
-        otomatis bila pembayaran gagal.
-
-        Respons `202` berarti order sudah dibuat dan masih diproses. Status
-        final dikirim lewat callback bertanda tangan (`qris.pay.paid` atau
-        `qris.pay.failed`) atau bisa diperiksa di `GET /qris/pay/{uuid}`.
-
-        Mode sandbox belum mendukung endpoint ini.
+        - QR dinamis (bernominal): `amount` boleh tidak dikirim.
+        - QR statis: tanpa `amount` hanya detail merchant yang keluar
+          (`amount_required: true`, `id: null`); panggil lagi dengan `amount`
+          untuk mendapat `id` + fee + total.
+        - `qr_already_used: true` berarti QR sudah dibayar atau sedang diproses;
+          `id` tidak diterbitkan.
       requestBody:
         required: true
         content:
@@ -1595,7 +1590,100 @@ paths:
                   description: Isi QR mentah hasil pindai.
                 amount:
                   type: number
-                  description: Wajib untuk QR tanpa nominal; bila QR bernominal harus sama dengan nominal pada QR.
+                  description: Nominal untuk QR statis; opsional untuk QR dinamis.
+            example:
+              qr_string: "00020101021226610016ID.CO.SHOPEE.WWW..."
+      responses:
+        "200":
+          description: Detail QR, perhitungan fee, dan id untuk membayar.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: [string, "null"], format: uuid, description: Dipakai di POST /qris/pay; null bila belum bisa dibayar. }
+                      merchant_name: { type: [string, "null"] }
+                      merchant_location: { type: [string, "null"] }
+                      acquirer_name: { type: [string, "null"] }
+                      qr_type: { type: string, enum: [static, dynamic] }
+                      amount: { type: [string, "null"] }
+                      fee: { type: [string, "null"] }
+                      total: { type: [string, "null"] }
+                      amount_required: { type: boolean }
+                      qr_already_used: { type: boolean }
+                      expires_at: { type: [string, "null"], format: date-time }
+              example:
+                success: true
+                data:
+                  id: 9b2f4e1c-1b8a-4c11-9f5a-3c2b7a0d1e44
+                  merchant_name: Nama Merchant QR
+                  merchant_location: "LOMBOK TIMUR, ID 83654"
+                  acquirer_name: SHOPEEPAY
+                  qr_type: dynamic
+                  amount: "1159.00"
+                  fee: "12.00"
+                  total: "1171.00"
+                  amount_required: false
+                  qr_already_used: false
+                  expires_at: "2026-12-26T21:15:00+07:00"
+        "401":
+          $ref: "#/components/responses/TidakTerotorisasi"
+        "422":
+          description: Isi QR atau nominal tidak valid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error_code: { type: string }
+                  message: { type: string }
+              example:
+                success: false
+                error_code: AMOUNT_MISMATCH
+                message: Nominal tidak sama dengan nominal pada QR.
+
+  /qris/pay:
+    post:
+      tags: [QRIS Pay]
+      summary: Bayar QRIS (pakai id dari /qris/query)
+      operationId: qrisPay
+      description: |
+        Langkah kedua alur QRIS Pay: bayar memakai `id` dari `POST /qris/query`.
+        `id` wajib dari hasil query, berlaku 15 menit, dan hanya bisa dipakai
+        sekali.
+
+        Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
+
+        - nominal di bawah Rp 10.000 → 1% tanpa minimum
+        - nominal Rp 10.000 ke atas → 1% dengan minimum Rp 500
+
+        Batas **Rp 1.000 – Rp 1.000.000** per transaksi, tanpa batas harian.
+        Saldo sebesar `total` (nominal + fee) dicek dan dipotong lebih dulu di
+        dalam satu transaksi database; saldo tidak pernah negatif dan
+        dikembalikan otomatis bila pembayaran gagal.
+
+        Respons `202` berarti order sudah dibuat dan masih diproses. Status
+        final dikirim lewat callback bertanda tangan (`qris.pay.paid` atau
+        `qris.pay.failed`) atau bisa diperiksa di `GET /qris/pay/{uuid}`.
+
+        Mode sandbox belum mendukung endpoint ini.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: "`id` dari POST /qris/query."
                 reference:
                   type: string
                   description: Referensi internal Anda (opsional).
@@ -1603,7 +1691,7 @@ paths:
                   type: string
                   description: URL callback khusus transaksi ini (harus alamat publik).
             example:
-              qr_string: "00020101021226610016ID.CO.SHOPEE.WWW..."
+              id: 9b2f4e1c-1b8a-4c11-9f5a-3c2b7a0d1e44
               reference: "INV-20261226-001"
       responses:
         "202":
@@ -1651,7 +1739,7 @@ paths:
         "401":
           $ref: "#/components/responses/TidakTerotorisasi"
         "422":
-          description: Isi QR, nominal, saldo, atau callback tidak valid.
+          description: Isi QR, nominal, saldo, id, atau callback tidak valid.
           content:
             application/json:
               schema:
@@ -1662,88 +1750,8 @@ paths:
                   message: { type: string }
               example:
                 success: false
-                error_code: INSUFFICIENT_BALANCE
-                message: Saldo tidak mencukupi untuk nominal + fee.
-
-  /qris/pay/query:
-    post:
-      tags: [QRIS Pay]
-      summary: Baca QRIS sebelum membayar
-      operationId: queryQrisPay
-      description: |
-        Membaca isi QR **tanpa memotong saldo dan tanpa membayar**: nama dan
-        lokasi merchant, tipe QR, nominal, fee, dan total. Pakai hasilnya untuk
-        memastikan detail sudah sesuai sebelum memanggil `POST /qris/pay`.
-
-        Untuk QR statis (tanpa nominal), panggil tanpa `amount` untuk melihat
-        detail merchant (`amount_required: true`), lalu panggil lagi dengan
-        `amount` untuk melihat fee dan total. Untuk QR dinamis, `amount` boleh
-        tidak dikirim; bila dikirim harus sama dengan nominal pada QR.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [qr_string]
-              properties:
-                qr_string:
-                  type: string
-                  description: Isi QR mentah hasil pindai.
-                amount:
-                  type: number
-                  description: Nominal untuk QR statis; opsional untuk QR dinamis.
-            example:
-              qr_string: "00020101021226610016ID.CO.SHOPEE.WWW..."
-      responses:
-        "200":
-          description: Detail QR dan perhitungan fee.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-                    properties:
-                      merchant_name: { type: [string, "null"] }
-                      merchant_location: { type: [string, "null"] }
-                      acquirer_name: { type: [string, "null"] }
-                      qr_type: { type: string, enum: [static, dynamic] }
-                      amount: { type: [string, "null"] }
-                      fee: { type: [string, "null"] }
-                      total: { type: [string, "null"] }
-                      amount_required: { type: boolean }
-                      qr_already_used: { type: boolean }
-              example:
-                success: true
-                data:
-                  merchant_name: Nama Merchant QR
-                  merchant_location: "LOMBOK TIMUR, ID 83654"
-                  acquirer_name: SHOPEEPAY
-                  qr_type: dynamic
-                  amount: "1159.00"
-                  fee: "12.00"
-                  total: "1171.00"
-                  amount_required: false
-                  qr_already_used: false
-        "401":
-          $ref: "#/components/responses/TidakTerotorisasi"
-        "422":
-          description: Isi QR atau nominal tidak valid (kode galat sama dengan `POST /qris/pay`).
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  error_code: { type: string }
-                  message: { type: string }
-              example:
-                success: false
-                error_code: AMOUNT_MISMATCH
-                message: Nominal tidak sama dengan nominal pada QR.
+                error_code: QUOTE_EXPIRED
+                message: id sudah kedaluwarsa; panggil /qris/query lagi.
 
   /qris/pay/{uuid}:
     get:

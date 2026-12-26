@@ -1,5 +1,5 @@
 ---
-title: Bayar QRIS merchant lain
+title: Bayar QRIS (pakai id dari /qris/query)
 full: true
 _openapi:
   preload:
@@ -11,15 +11,12 @@ _openapi:
     headings: []
     contents:
       - content: >
-          Membaca isi QR lalu membayar QRIS milik merchant lain memakai saldo
+          Langkah kedua alur QRIS Pay: bayar memakai `id` dari `POST
+          /qris/query`.
 
-          tersedia merchant Anda.
+          `id` wajib dari hasil query, berlaku 15 menit, dan hanya bisa dipakai
 
-
-          Disarankan memanggil `POST /qris/pay/query` lebih dulu untuk
-          memastikan
-
-          nama merchant, lokasi, nominal, dan fee sudah sesuai sebelum membayar.
+          sekali.
 
 
           Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
@@ -32,12 +29,11 @@ _openapi:
 
           Batas **Rp 1.000 – Rp 1.000.000** per transaksi, tanpa batas harian.
 
-          Saldo sebesar nominal + fee dicek dan dipotong lebih dulu di dalam
-          satu
+          Saldo sebesar `total` (nominal + fee) dicek dan dipotong lebih dulu di
 
-          transaksi database; saldo tidak pernah negatif dan dikembalikan
+          dalam satu transaksi database; saldo tidak pernah negatif dan
 
-          otomatis bila pembayaran gagal.
+          dikembalikan otomatis bila pembayaran gagal.
 
 
           Respons `202` berarti order sudah dibuat dan masih diproses. Status

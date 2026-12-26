@@ -1,0 +1,45 @@
+---
+title: Baca QRIS (wajib sebelum bayar)
+full: true
+_openapi:
+  preload:
+    - ./openapi.yaml
+  method: POST
+  webhook: false
+  toc: []
+  structuredData:
+    headings: []
+    contents:
+      - content: >
+          Langkah pertama alur QRIS Pay: membaca isi QR **tanpa memotong saldo
+
+          dan tanpa membayar**, lalu menerbitkan `id` yang dipakai untuk
+          membayar.
+
+
+          Hasilnya memuat nama dan lokasi merchant, tipe QR, nominal, fee,
+          total,
+
+          serta `expires_at`. `id` berlaku 15 menit dan hanya bisa dipakai
+          sekali.
+
+
+          - QR dinamis (bernominal): `amount` boleh tidak dikirim.
+
+          - QR statis: tanpa `amount` hanya detail merchant yang keluar
+            (`amount_required: true`, `id: null`); panggil lagi dengan `amount`
+            untuk mendapat `id` + fee + total.
+          - `qr_already_used: true` berarti QR sudah dibayar atau sedang
+          diproses;
+            `id` tidak diterbitkan.
+---
+
+export default function Layout(props) {
+  const { OpenAPIPage } = props.components ?? {};
+  return (
+    <>
+      {props.children}
+      <OpenAPIPage document="./openapi.yaml" operations={[{"path":"/qris/query","method":"post"}]} showDescription />
+    </>
+  );
+}
