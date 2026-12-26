@@ -29,9 +29,10 @@ _openapi:
           - QR statis: tanpa `amount` hanya detail merchant yang keluar
             (`amount_required: true`, `id: null`); panggil lagi dengan `amount`
             untuk mendapat `id` + fee + total.
-          - `qr_already_used: true` berarti QR sudah dibayar atau sedang
-          diproses;
-            `id` tidak diterbitkan.
+          - QR **dinamis** sekali pakai: bila sudah pernah dibayar/diproses,
+            `qr_already_used: true` dan `id` tidak diterbitkan.
+          - QR **statis** (mis. QR toko) boleh dibayar berulang; tiap pembayaran
+            membuat quote baru.
 ---
 
 export default function Layout(props) {

@@ -31,6 +31,7 @@ QRIS Pay selalu dua langkah:
     "merchant_name": "Nama Merchant QR",
     "merchant_location": "LOMBOK TIMUR, ID 83654",
     "acquirer_name": "SHOPEEPAY",
+    "merchant_category": "Fax services, Telecommunication Services",
     "qr_type": "dynamic",
     "amount": "1159.00",
     "fee": "12.00",
@@ -47,8 +48,10 @@ QRIS Pay selalu dua langkah:
 - **QR statis** (tanpa nominal): panggil tanpa `amount` → hanya detail merchant
   (`amount_required: true`, `id: null`); panggil lagi dengan `amount` untuk
   mendapatkan `id`, fee, dan total.
-- `qr_already_used: true` → QR sudah dibayar atau sedang diproses; `id` tidak
-  diterbitkan. Jangan lanjut membayar.
+- QR **dinamis** sekali pakai: `qr_already_used: true` → QR sudah dibayar atau
+  sedang diproses; `id` tidak diterbitkan.
+- QR **statis** (mis. QR toko) boleh dibayar berulang; tiap pembayaran membuat
+  quote baru dengan `id` sendiri.
 
 Tampilkan `merchant_name`, `merchant_location`, `amount`, `fee`, dan `total`
 kepada pengguna sebelum lanjut ke langkah 2.

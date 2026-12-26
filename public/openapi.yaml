@@ -1575,8 +1575,10 @@ paths:
         - QR statis: tanpa `amount` hanya detail merchant yang keluar
           (`amount_required: true`, `id: null`); panggil lagi dengan `amount`
           untuk mendapat `id` + fee + total.
-        - `qr_already_used: true` berarti QR sudah dibayar atau sedang diproses;
-          `id` tidak diterbitkan.
+        - QR **dinamis** sekali pakai: bila sudah pernah dibayar/diproses,
+          `qr_already_used: true` dan `id` tidak diterbitkan.
+        - QR **statis** (mis. QR toko) boleh dibayar berulang; tiap pembayaran
+          membuat quote baru.
       requestBody:
         required: true
         content:
@@ -1609,6 +1611,7 @@ paths:
                       merchant_name: { type: [string, "null"] }
                       merchant_location: { type: [string, "null"] }
                       acquirer_name: { type: [string, "null"] }
+                      merchant_category: { type: [string, "null"], description: Kategori usaha merchant (MCC) dari QR. }
                       qr_type: { type: string, enum: [static, dynamic] }
                       amount: { type: [string, "null"] }
                       fee: { type: [string, "null"] }
@@ -1623,6 +1626,7 @@ paths:
                   merchant_name: Nama Merchant QR
                   merchant_location: "LOMBOK TIMUR, ID 83654"
                   acquirer_name: SHOPEEPAY
+                  merchant_category: Fax services, Telecommunication Services
                   qr_type: dynamic
                   amount: "1159.00"
                   fee: "12.00"
@@ -1716,6 +1720,8 @@ paths:
                       total: { type: string, examples: ["1171.00"] }
                       merchant_name: { type: [string, "null"] }
                       merchant_location: { type: [string, "null"] }
+                      merchant_category: { type: [string, "null"] }
+                      qr_type: { type: string, enum: [static, dynamic] }
                       partner_reference_no: { type: string }
                       provider_reference_no: { type: [string, "null"] }
                       paid_at: { type: [string, "null"], format: date-time }
@@ -1733,6 +1739,8 @@ paths:
                   total: "1171.00"
                   merchant_name: Nama Merchant QR
                   merchant_location: "LOMBOK TIMUR, ID 83654"
+                  merchant_category: Fax services, Telecommunication Services
+                  qr_type: dynamic
                   partner_reference_no: QT-26122620470118953894
                   provider_reference_no: 192f543f-c9b6-4b02-8c16-7486ba55e578
                   paid_at: null
