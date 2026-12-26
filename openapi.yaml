@@ -89,6 +89,7 @@ x-tagGroups:
   - name: Wallet
     tags:
       - Wallet
+      - QRIS Pay
 
 tags:
   # ---------------------------------------------------------------- panduan
@@ -498,6 +499,17 @@ tags:
       memilih kanal — pelanggan yang memilih di halaman pembayaran.
   - name: Wallet
     description: Saldo merchant dan saldo dalam kliring.
+  - name: QRIS Pay
+    description: |
+      Membayar QRIS milik merchant lain memakai saldo tersedia merchant.
+
+      Fee 1% dari nominal dibulatkan ke atas ke rupiah penuh: nominal di bawah
+      Rp 10.000 dikenakan 1% tanpa minimum, nominal Rp 10.000 ke atas dikenakan
+      minimum Rp 500.
+
+      Batas Rp 1.000–Rp 1.000.000 per transaksi, tanpa batas harian. Saldo
+      (nominal + fee) dicek dan dipotong lebih dulu sehingga saldo tidak pernah
+      negatif; bila gagal, saldo dikembalikan otomatis.
   - name: Webhooks
     description: Notifikasi perubahan status pembayaran.
 
@@ -1542,6 +1554,180 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorSukses" }
+
+  /qris/pay:
+    post:
+      tags: [QRIS Pay]
+      summary: Bayar QRIS merchant lain
+      operationId: qrisPay
+      description: |
+        Membaca isi QR lalu membayar QRIS milik merchant lain memakai saldo
+        tersedia merchant Anda.
+
+        Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
+
+        - nominal di bawah Rp 10.000 → 1% tanpa minimum
+        - nominal Rp 10.000 ke atas → 1% dengan minimum Rp 500
+
+        Batas **Rp 1.000 – Rp 1.000.000** per transaksi, tanpa batas harian.
+        Saldo sebesar nominal + fee dicek dan dipotong lebih dulu di dalam satu
+        transaksi database; saldo tidak pernah negatif dan dikembalikan
+        otomatis bila pembayaran gagal.
+
+        Respons `202` berarti order sudah dibuat dan masih diproses. Status
+        final dikirim lewat callback bertanda tangan (`qris.pay.paid` atau
+        `qris.pay.failed`) atau bisa diperiksa di `GET /qris/pay/{uuid}`.
+
+        Mode sandbox belum mendukung endpoint ini.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qr_string]
+              properties:
+                qr_string:
+                  type: string
+                  description: Isi QR mentah hasil pindai.
+                amount:
+                  type: number
+                  description: Wajib untuk QR tanpa nominal; bila QR bernominal harus sama dengan nominal pada QR.
+                reference:
+                  type: string
+                  description: Referensi internal Anda (opsional).
+                callback_url:
+                  type: string
+                  description: URL callback khusus transaksi ini (harus alamat publik).
+            example:
+              qr_string: "00020101021226610016ID.CO.SHOPEE.WWW..."
+              reference: "INV-20261226-001"
+      responses:
+        "202":
+          description: Order dibuat dan pembayaran sedang diproses.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid, examples: [c06cd948-9e81-46e6-86e1-d9a7aa574092] }
+                      reference: { type: [string, "null"] }
+                      status: { type: string, examples: [processing] }
+                      amount: { type: string, examples: ["1159.00"] }
+                      fee: { type: string, examples: ["12.00"] }
+                      total: { type: string, examples: ["1171.00"] }
+                      merchant_name: { type: [string, "null"] }
+                      merchant_location: { type: [string, "null"] }
+                      partner_reference_no: { type: string }
+                      provider_reference_no: { type: [string, "null"] }
+                      paid_at: { type: [string, "null"], format: date-time }
+                      fail_reason: { type: [string, "null"] }
+                      receipt_url: { type: [string, "null"] }
+                      created_at: { type: string, format: date-time }
+              example:
+                success: true
+                data:
+                  id: c06cd948-9e81-46e6-86e1-d9a7aa574092
+                  reference: INV-20261226-001
+                  status: processing
+                  amount: "1159.00"
+                  fee: "12.00"
+                  total: "1171.00"
+                  merchant_name: Nama Merchant QR
+                  merchant_location: "LOMBOK TIMUR, ID 83654"
+                  partner_reference_no: QT-26122620470118953894
+                  provider_reference_no: 192f543f-c9b6-4b02-8c16-7486ba55e578
+                  paid_at: null
+                  fail_reason: null
+                  receipt_url: null
+                  created_at: "2026-12-26T20:47:01+07:00"
+        "401":
+          $ref: "#/components/responses/TidakTerotorisasi"
+        "422":
+          description: Isi QR, nominal, saldo, atau callback tidak valid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error_code: { type: string }
+                  message: { type: string }
+              example:
+                success: false
+                error_code: INSUFFICIENT_BALANCE
+                message: Saldo tidak mencukupi untuk nominal + fee.
+
+  /qris/pay/{uuid}:
+    get:
+      tags: [QRIS Pay]
+      summary: Status QRIS Pay
+      operationId: getQrisPay
+      description: Status order QRIS Pay milik merchant Anda.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Status order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      reference: { type: [string, "null"] }
+                      status: { type: string, enum: [processing, paid, failed, unknown] }
+                      amount: { type: string }
+                      fee: { type: string }
+                      total: { type: string }
+                      merchant_name: { type: [string, "null"] }
+                      merchant_location: { type: [string, "null"] }
+                      partner_reference_no: { type: string }
+                      provider_reference_no: { type: [string, "null"] }
+                      paid_at: { type: [string, "null"], format: date-time }
+                      fail_reason: { type: [string, "null"] }
+                      receipt_url: { type: [string, "null"] }
+                      created_at: { type: string, format: date-time }
+              example:
+                success: true
+                data:
+                  id: c06cd948-9e81-46e6-86e1-d9a7aa574092
+                  reference: INV-20261226-001
+                  status: paid
+                  amount: "1159.00"
+                  fee: "12.00"
+                  total: "1171.00"
+                  merchant_name: Nama Merchant QR
+                  merchant_location: "LOMBOK TIMUR, ID 83654"
+                  partner_reference_no: QT-26122620470118953894
+                  provider_reference_no: 192f543f-c9b6-4b02-8c16-7486ba55e578
+                  paid_at: "2026-12-26T20:47:07+07:00"
+                  fail_reason: null
+                  receipt_url: "https://example.com/receipt/192f543f"
+                  created_at: "2026-12-26T20:47:01+07:00"
+        "401":
+          $ref: "#/components/responses/TidakTerotorisasi"
+        "404":
+          description: Order tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error_code: { type: string }
+                  message: { type: string }
 
 webhooks:
   payment.status_updated:

@@ -1,0 +1,108 @@
+---
+title: QRIS Pay
+description: Membayar QRIS milik merchant lain memakai saldo tersedia.
+icon: ScanLine
+---
+
+## Membayar QRIS
+
+`POST /qris/pay` — isi QR dibaca lebih dulu, lalu saldo tersedia merchant
+dipotong sebesar **nominal + fee** sebelum pembayaran dikirim ke kanal.
+
+```json
+{
+  "qr_string": "00020101021226610016ID.CO.SHOPEE.WWW...",
+  "reference": "INV-20261226-001"
+}
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c06cd948-9e81-46e6-86e1-d9a7aa574092",
+    "reference": "INV-20261226-001",
+    "status": "processing",
+    "amount": "1159.00",
+    "fee": "12.00",
+    "total": "1171.00",
+    "merchant_name": "Nama Merchant QR",
+    "merchant_location": "LOMBOK TIMUR, ID 83654",
+    "partner_reference_no": "QT-26122620470118953894",
+    "provider_reference_no": "192f543f-c9b6-4b02-8c16-7486ba55e578",
+    "paid_at": null,
+    "fail_reason": null,
+    "receipt_url": null,
+    "created_at": "2026-12-26T20:47:01+07:00"
+  }
+}
+```
+
+`amount` hanya wajib untuk QR tanpa nominal. Bila QR sudah mencantumkan
+nominal, `amount` boleh tidak dikirim — dan bila dikirim harus sama dengan
+nominal pada QR.
+
+`reference` dan `callback_url` opsional. `callback_url` harus alamat publik;
+alamat internal ditolak.
+
+## Fee dan batas
+
+Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
+
+- nominal **di bawah Rp 10.000** → 1% tanpa minimum
+- nominal **Rp 10.000 ke atas** → 1% dengan minimum Rp 500
+
+| Nominal QRIS | Fee | Total didebit |
+|---:|---:|---:|
+| Rp 1.000 | Rp 10 | Rp 1.010 |
+| Rp 9.999 | Rp 100 | Rp 10.099 |
+| Rp 10.000 | Rp 500 | Rp 10.500 |
+| Rp 50.000 | Rp 500 | Rp 50.500 |
+| Rp 100.000 | Rp 1.000 | Rp 101.000 |
+| Rp 1.000.000 | Rp 10.000 | Rp 1.010.000 |
+
+Batas per transaksi: **minimal Rp 1.000**, **maksimal Rp 1.000.000**. Tidak ada
+batas harian.
+
+## Status
+
+`GET /qris/pay/{uuid}` — nilainya salah satu dari:
+
+| Status | Arti |
+|---|---|
+| `processing` | Sudah dipotong, pembayaran masih diproses |
+| `paid` | Pembayaran berhasil |
+| `failed` | Pembayaran gagal; saldo (nominal + fee) sudah dikembalikan |
+| `unknown` | Status belum pasti; tidak ada refund otomatis — hubungi dukungan |
+
+Status final juga dikirim lewat callback bertanda tangan dengan event
+`qris.pay.paid` atau `qris.pay.failed`.
+
+## Saldo dan pengamanan
+
+- Saldo tersedia dicek dan dipotong di dalam satu transaksi database dengan
+  penguncian baris; saldo **tidak pernah negatif**.
+- Bila pembayaran gagal, nominal + fee dikembalikan otomatis.
+- QR yang sudah pernah dibayar atau masih diproses ditolak (`QR_ALREADY_USED`).
+- Pembayaran tidak langsung selesai saat respons `202`; tunggu callback atau
+  periksa `GET /qris/pay/{uuid}`.
+
+## Galat
+
+| `error_code` | HTTP | Arti |
+|---|---|---|
+| `QR_DECODE_FAILED` | 422 | Isi QR tidak bisa dibaca |
+| `AMOUNT_REQUIRED` | 422 | QR tanpa nominal dan `amount` tidak dikirim |
+| `AMOUNT_MISMATCH` | 422 | `amount` berbeda dengan nominal pada QR |
+| `AMOUNT_TOO_SMALL` | 422 | Di bawah Rp 1.000 |
+| `AMOUNT_TOO_LARGE` | 422 | Di atas Rp 1.000.000 |
+| `QR_ALREADY_USED` | 422 | QR sudah dibayar atau sedang diproses |
+| `INSUFFICIENT_BALANCE` | 422 | Saldo tidak mencukupi nominal + fee |
+| `INVALID_CALLBACK_URL` | 422 | `callback_url` tidak publik |
+| `SANDBOX_NOT_SUPPORTED` | 422 | Endpoint belum tersedia untuk kunci sandbox |
+
+## Catatan
+
+- Mode sandbox (`sk_test_`) belum mendukung endpoint ini.
+- Semua nominal berupa **string desimal**.
+- Nominal dan `fee` yang dipotong dapat dilihat di riwayat saldo dashboard.

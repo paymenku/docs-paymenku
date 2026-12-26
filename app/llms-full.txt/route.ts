@@ -20,6 +20,7 @@ const guideOrder = [
   '/docs/kanal-fee',
   '/docs/payment-link',
   '/docs/wallet',
+  '/docs/qris-pay',
   '/docs/webhook',
   '/docs/galat',
 ];

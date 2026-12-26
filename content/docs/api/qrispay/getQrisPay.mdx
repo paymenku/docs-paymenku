@@ -1,0 +1,24 @@
+---
+title: Status QRIS Pay
+full: true
+_openapi:
+  preload:
+    - ./openapi.yaml
+  method: GET
+  webhook: false
+  toc: []
+  structuredData:
+    headings: []
+    contents:
+      - content: Status order QRIS Pay milik merchant Anda.
+---
+
+export default function Layout(props) {
+  const { OpenAPIPage } = props.components ?? {};
+  return (
+    <>
+      {props.children}
+      <OpenAPIPage document="./openapi.yaml" operations={[{"path":"/qris/pay/{uuid}","method":"get"}]} showDescription />
+    </>
+  );
+}

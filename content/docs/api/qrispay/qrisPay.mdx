@@ -1,0 +1,55 @@
+---
+title: Bayar QRIS merchant lain
+full: true
+_openapi:
+  preload:
+    - ./openapi.yaml
+  method: POST
+  webhook: false
+  toc: []
+  structuredData:
+    headings: []
+    contents:
+      - content: >
+          Membaca isi QR lalu membayar QRIS milik merchant lain memakai saldo
+
+          tersedia merchant Anda.
+
+
+          Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
+
+
+          - nominal di bawah Rp 10.000 → 1% tanpa minimum
+
+          - nominal Rp 10.000 ke atas → 1% dengan minimum Rp 500
+
+
+          Batas **Rp 1.000 – Rp 1.000.000** per transaksi, tanpa batas harian.
+
+          Saldo sebesar nominal + fee dicek dan dipotong lebih dulu di dalam
+          satu
+
+          transaksi database; saldo tidak pernah negatif dan dikembalikan
+
+          otomatis bila pembayaran gagal.
+
+
+          Respons `202` berarti order sudah dibuat dan masih diproses. Status
+
+          final dikirim lewat callback bertanda tangan (`qris.pay.paid` atau
+
+          `qris.pay.failed`) atau bisa diperiksa di `GET /qris/pay/{uuid}`.
+
+
+          Mode sandbox belum mendukung endpoint ini.
+---
+
+export default function Layout(props) {
+  const { OpenAPIPage } = props.components ?? {};
+  return (
+    <>
+      {props.children}
+      <OpenAPIPage document="./openapi.yaml" operations={[{"path":"/qris/pay","method":"post"}]} showDescription />
+    </>
+  );
+}

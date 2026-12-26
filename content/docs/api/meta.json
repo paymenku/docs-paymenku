@@ -8,6 +8,7 @@
     "payment-link",
     "aksi",
     "wallet",
+    "qrispay",
     "webhook"
   ]
 }
