@@ -44,6 +44,7 @@ const groups: { title: string; urls: string[] }[] = [
       '/docs/api/payment-link/showPaymentLink',
       '/docs/api/wallet/getWalletBalance',
       '/docs/api/wallet/getWalletPendingBalance',
+      '/docs/api/qrispay/queryQrisPay',
       '/docs/api/qrispay/qrisPay',
       '/docs/api/qrispay/getQrisPay',
       '/docs/api/webhook/webhookPaymentStatusUpdated',

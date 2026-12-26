@@ -4,6 +4,41 @@ description: Membayar QRIS milik merchant lain memakai saldo tersedia.
 icon: ScanLine
 ---
 
+## Baca QR dulu
+
+`POST /qris/pay/query` — membaca isi QR **tanpa memotong saldo dan tanpa
+membayar**. Pakai untuk memastikan nama merchant, lokasi, nominal, dan fee
+sudah sesuai sebelum memanggil `POST /qris/pay`.
+
+```json
+{ "qr_string": "00020101021226610016ID.CO.SHOPEE.WWW..." }
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "merchant_name": "Nama Merchant QR",
+    "merchant_location": "LOMBOK TIMUR, ID 83654",
+    "acquirer_name": "SHOPEEPAY",
+    "qr_type": "dynamic",
+    "amount": "1159.00",
+    "fee": "12.00",
+    "total": "1171.00",
+    "amount_required": false,
+    "qr_already_used": false
+  }
+}
+```
+
+- **QR dinamis** (nominal sudah tercantum): `amount` boleh tidak dikirim; bila
+  dikirim harus sama dengan nominal pada QR.
+- **QR statis** (tanpa nominal): panggil tanpa `amount` → `amount_required: true`
+  dan `amount`/`fee`/`total` bernilai `null`; panggil lagi dengan `amount` untuk
+  melihat fee dan total.
+- `qr_already_used: true` berarti QR sudah pernah dibayar atau masih diproses;
+  jangan lanjut ke `POST /qris/pay`.
+
 ## Membayar QRIS
 
 `POST /qris/pay` — isi QR dibaca lebih dulu, lalu saldo tersedia merchant

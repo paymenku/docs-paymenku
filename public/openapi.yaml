@@ -1564,6 +1564,9 @@ paths:
         Membaca isi QR lalu membayar QRIS milik merchant lain memakai saldo
         tersedia merchant Anda.
 
+        Disarankan memanggil `POST /qris/pay/query` lebih dulu untuk memastikan
+        nama merchant, lokasi, nominal, dan fee sudah sesuai sebelum membayar.
+
         Fee **1%** dari nominal, dibulatkan ke atas ke rupiah penuh:
 
         - nominal di bawah Rp 10.000 → 1% tanpa minimum
@@ -1661,6 +1664,86 @@ paths:
                 success: false
                 error_code: INSUFFICIENT_BALANCE
                 message: Saldo tidak mencukupi untuk nominal + fee.
+
+  /qris/pay/query:
+    post:
+      tags: [QRIS Pay]
+      summary: Baca QRIS sebelum membayar
+      operationId: queryQrisPay
+      description: |
+        Membaca isi QR **tanpa memotong saldo dan tanpa membayar**: nama dan
+        lokasi merchant, tipe QR, nominal, fee, dan total. Pakai hasilnya untuk
+        memastikan detail sudah sesuai sebelum memanggil `POST /qris/pay`.
+
+        Untuk QR statis (tanpa nominal), panggil tanpa `amount` untuk melihat
+        detail merchant (`amount_required: true`), lalu panggil lagi dengan
+        `amount` untuk melihat fee dan total. Untuk QR dinamis, `amount` boleh
+        tidak dikirim; bila dikirim harus sama dengan nominal pada QR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qr_string]
+              properties:
+                qr_string:
+                  type: string
+                  description: Isi QR mentah hasil pindai.
+                amount:
+                  type: number
+                  description: Nominal untuk QR statis; opsional untuk QR dinamis.
+            example:
+              qr_string: "00020101021226610016ID.CO.SHOPEE.WWW..."
+      responses:
+        "200":
+          description: Detail QR dan perhitungan fee.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      merchant_name: { type: [string, "null"] }
+                      merchant_location: { type: [string, "null"] }
+                      acquirer_name: { type: [string, "null"] }
+                      qr_type: { type: string, enum: [static, dynamic] }
+                      amount: { type: [string, "null"] }
+                      fee: { type: [string, "null"] }
+                      total: { type: [string, "null"] }
+                      amount_required: { type: boolean }
+                      qr_already_used: { type: boolean }
+              example:
+                success: true
+                data:
+                  merchant_name: Nama Merchant QR
+                  merchant_location: "LOMBOK TIMUR, ID 83654"
+                  acquirer_name: SHOPEEPAY
+                  qr_type: dynamic
+                  amount: "1159.00"
+                  fee: "12.00"
+                  total: "1171.00"
+                  amount_required: false
+                  qr_already_used: false
+        "401":
+          $ref: "#/components/responses/TidakTerotorisasi"
+        "422":
+          description: Isi QR atau nominal tidak valid (kode galat sama dengan `POST /qris/pay`).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error_code: { type: string }
+                  message: { type: string }
+              example:
+                success: false
+                error_code: AMOUNT_MISMATCH
+                message: Nominal tidak sama dengan nominal pada QR.
 
   /qris/pay/{uuid}:
     get:

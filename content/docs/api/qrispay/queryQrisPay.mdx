@@ -1,0 +1,39 @@
+---
+title: Baca QRIS sebelum membayar
+full: true
+_openapi:
+  preload:
+    - ./openapi.yaml
+  method: POST
+  webhook: false
+  toc: []
+  structuredData:
+    headings: []
+    contents:
+      - content: >
+          Membaca isi QR **tanpa memotong saldo dan tanpa membayar**: nama dan
+
+          lokasi merchant, tipe QR, nominal, fee, dan total. Pakai hasilnya
+          untuk
+
+          memastikan detail sudah sesuai sebelum memanggil `POST /qris/pay`.
+
+
+          Untuk QR statis (tanpa nominal), panggil tanpa `amount` untuk melihat
+
+          detail merchant (`amount_required: true`), lalu panggil lagi dengan
+
+          `amount` untuk melihat fee dan total. Untuk QR dinamis, `amount` boleh
+
+          tidak dikirim; bila dikirim harus sama dengan nominal pada QR.
+---
+
+export default function Layout(props) {
+  const { OpenAPIPage } = props.components ?? {};
+  return (
+    <>
+      {props.children}
+      <OpenAPIPage document="./openapi.yaml" operations={[{"path":"/qris/pay/query","method":"post"}]} showDescription />
+    </>
+  );
+}
