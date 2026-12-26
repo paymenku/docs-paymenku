@@ -43,6 +43,11 @@ _openapi:
           `qris.pay.failed`) atau bisa diperiksa di `GET /qris/pay/{uuid}`.
 
 
+          Memanggil ulang endpoint ini dengan `id` yang sama akan mengembalikan
+
+          order yang sama (bukan pembayaran baru).
+
+
           Mode sandbox belum mendukung endpoint ini.
 ---
 

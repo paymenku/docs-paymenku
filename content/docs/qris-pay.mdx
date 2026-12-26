@@ -92,6 +92,9 @@ alamat internal ditolak.
 Respons `202` berarti order sudah dibuat dan masih diproses — **bukan** tanda
 pembayaran selesai.
 
+Memanggil ulang `POST /qris/pay` dengan `id` yang sama mengembalikan order yang
+sama, bukan membuat pembayaran baru (aman untuk percobaan ulang jaringan).
+
 ## 3. Status
 
 `GET /qris/pay/{uuid}` — `uuid` pada respons di atas (bukan `id` dari query).
